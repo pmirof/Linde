@@ -118,8 +118,6 @@ final class LindeApp: NSObject, NSApplicationDelegate {
     private var checkingMenuBar = false
     private var focusActive: Bool?
     private var indicatorExpires: TimeInterval = 0
-    private var notificationExpires: TimeInterval = 0
-    private var nextDemoNotification = 0
     private var trackSwipeExpires: TimeInterval = 0
     private var trackPreviewExpires: TimeInterval = 0
     private var trackPreviewMotion: TrackPreviewMotion?
@@ -137,8 +135,6 @@ final class LindeApp: NSObject, NSApplicationDelegate {
         createPanel()
         createMenu()
         findDisplay()
-        let promptKey = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
-        _ = AXIsProcessTrustedWithOptions([promptKey: true] as CFDictionary)
         state.music.$track
             .removeDuplicates { previous, current in
                 previous?.identity == current?.identity && previous?.isPlaying == current?.isPlaying
@@ -195,6 +191,7 @@ final class LindeApp: NSObject, NSApplicationDelegate {
         RunLoop.main.add(timer, forMode: .common)
         polling = timer
         poll()
+        if !state.onboarded { openDashboard() }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -228,8 +225,7 @@ final class LindeApp: NSObject, NSApplicationDelegate {
         let host = NotchHostingView(rootView: NotchView(
             state: state, music: state.music,
             toggle: { [weak self] in self?.toggleFromNotch() },
-            requestLevelKeyAccess: { [weak self] in self?.requestLevelKeyAccess() },
-            simulateNotification: { [weak self] in self?.simulateNotification() }
+            requestAccessibility: { [weak self] in self?.requestAccessibility() }
         ))
         host.sizingOptions = []
         panel.contentView = NotchContentView(host: host)
@@ -243,7 +239,6 @@ final class LindeApp: NSObject, NSApplicationDelegate {
         let menu = NSMenu()
         for (title, action, key) in [
             ("Abrir Linde", #selector(openDashboard), ""),
-            ("Simular notificación", #selector(simulateNotification), ""),
             ("Ajustes de Linde", #selector(openSettings), ","),
             ("Salir de Linde", #selector(quit), "q")
         ] {
@@ -345,9 +340,6 @@ final class LindeApp: NSObject, NSApplicationDelegate {
         if state.expanded {
             width = NotchState.expandedWidth
             bodyHeight = state.expandedBodyHeight
-        } else if state.notificationBanner != nil && !hasIndicator {
-            width = max(328, compactWidth)
-            bodyHeight = NotchState.notificationHeight
         } else if hasIndicator {
             width = max(300, compactWidth)
             bodyHeight = 58
@@ -363,7 +355,7 @@ final class LindeApp: NSObject, NSApplicationDelegate {
         let occupied = menuBarLayout?.band == bar ? occupiedMenuBarFrames : nil
         let intended = placement.frame(width: width, height: placement.headerHeight + bodyHeight)
         // Open or showing a notice, the panel stays on the notch line even if it briefly covers menus.
-        let showsBody = state.expanded || hasIndicator || state.notificationBanner != nil
+        let showsBody = state.expanded || hasIndicator
         let anchor = showsBody && placement.cutoutWidth > 0
             ? .screenTop
             : MenuBarLayout.anchor(for: intended, cameraWidth: placement.cutoutWidth, relativeTo: bar, occupied: occupied)
@@ -414,9 +406,6 @@ final class LindeApp: NSObject, NSApplicationDelegate {
     }
 
     private func toggleFromNotch() {
-        if !state.expanded, state.indicator == nil, state.notificationBanner != nil {
-            state.page = .activity
-        }
         setExpanded(!state.expanded, pin: true)
     }
 
@@ -508,20 +497,6 @@ final class LindeApp: NSObject, NSApplicationDelegate {
         setExpanded(true, pin: true)
     }
 
-    @objc private func simulateNotification() {
-        let examples = DemoNotification.Source.allCases
-        let notification = DemoNotification(source: examples[nextDemoNotification])
-        nextDemoNotification = (nextDemoNotification + 1) % examples.count
-        if state.expanded { setExpanded(false) }
-        artworkHoverStarted = nil
-        stopTrackPreview()
-        state.addNotification(notification)
-        notificationExpires = ProcessInfo.processInfo.systemUptime + 4.5
-        let animation: Animation? = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? nil : .easeOut(duration: 0.22)
-        withAnimation(animation) { state.notificationBanner = notification }
-        layoutPanel(animation: animation)
-    }
-
     @objc private func quit() { NSApp.terminate(nil) }
 
     private func setExpanded(_ expanded: Bool, pin: Bool = false) {
@@ -533,7 +508,7 @@ final class LindeApp: NSObject, NSApplicationDelegate {
         stopTrackPreview()
         clearTrackSwipe()
         if expanded {
-            state.notificationBanner = nil
+            if !state.onboarded, state.page == .dashboard { state.page = .permissions }
         } else {
             suppressUntilExit = state.hovering
             state.page = .dashboard
@@ -558,6 +533,8 @@ final class LindeApp: NSObject, NSApplicationDelegate {
             nextBattery = now + 1
             updateBattery(at: now)
             refreshLevelKeys()
+            let trusted = AXIsProcessTrusted()
+            if state.accessibilityGranted != trusted { state.accessibilityGranted = trusted }
         }
         if now >= nextMusic {
             nextMusic = now + (state.expanded ? 1 : 3)
@@ -570,10 +547,6 @@ final class LindeApp: NSObject, NSApplicationDelegate {
         if state.indicator != nil && now >= indicatorExpires {
             withAnimation(.easeOut(duration: 0.15)) { state.indicator = nil }
             layoutPanel(animation: .easeOut(duration: 0.15))
-        }
-        if state.notificationBanner != nil && now >= notificationExpires {
-            withAnimation(Self.closeAnimation) { state.notificationBanner = nil }
-            layoutPanel(animation: Self.closeAnimation)
         }
         if !state.trackpadGestures || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
             clearTrackSwipe()
@@ -608,7 +581,7 @@ final class LindeApp: NSObject, NSApplicationDelegate {
 
     private var canShowTrackPreview: Bool {
         state.allowsCompactMusic && state.music.track?.isPlaying == true
-            && state.indicator == nil && state.notificationBanner == nil
+            && state.indicator == nil
     }
 
     private func updateTrackPreview(at now: TimeInterval) {
@@ -682,7 +655,7 @@ final class LindeApp: NSObject, NSApplicationDelegate {
         } else {
             handleHoverStarted = nil
         }
-        if !state.expanded, state.expandOnHover, !suppressUntilExit, notchPress == nil, state.notificationBanner == nil,
+        if !state.expanded, state.expandOnHover, !suppressUntilExit, notchPress == nil,
            let handleHoverStarted, now - handleHoverStarted >= 0.17 {
             setExpanded(true)
         }
@@ -701,9 +674,9 @@ final class LindeApp: NSObject, NSApplicationDelegate {
                width: surfaceFrame.width, height: state.headerHeight)
     }
 
-    private func requestLevelKeyAccess() {
-        _ = CGRequestPostEventAccess()
-        refreshLevelKeys()
+    private func requestAccessibility() {
+        let promptKey = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
+        _ = AXIsProcessTrustedWithOptions([promptKey: true] as CFDictionary)
     }
 
     private func refreshLevelKeys() {

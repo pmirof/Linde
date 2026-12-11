@@ -1,0 +1,28 @@
+CATALÀ
+
+Instal·lar Linde
+1. Arrossega Linde a la carpeta Aplicacions.
+2. Obre-la des d'Aplicacions.
+
+Si el Mac la bloqueja
+És normal el primer cop: Linde encara no està verificada per Apple.
+1. Tanca l'avís, sense moure Linde a la paperera.
+2. Obre Configuració del Sistema > Privacitat i seguretat.
+3. Baixa fins a l'apartat Seguretat i fes clic a «Obre igualment».
+
+Et cal un Mac amb xip d'Apple i macOS 14 o posterior.
+
+
+CASTELLANO
+
+Instalar Linde
+1. Arrastra Linde a la carpeta Aplicaciones.
+2. Ábrela desde Aplicaciones.
+
+Si el Mac la bloquea
+Es normal la primera vez: Linde aún no está verificada por Apple.
+1. Cierra el aviso sin mover Linde a la papelera.
+2. Abre Ajustes del Sistema > Privacidad y seguridad.
+3. Baja hasta el apartado Seguridad y pulsa «Abrir igualmente».
+
+Necesitas un Mac con chip de Apple y macOS 14 o posterior.

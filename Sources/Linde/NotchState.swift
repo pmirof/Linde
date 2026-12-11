@@ -1,5 +1,6 @@
 import AppKit
 import EventKit
+import ServiceManagement
 import SwiftUI
 
 struct LevelIndicator: Equatable {
@@ -8,42 +9,6 @@ struct LevelIndicator: Equatable {
     let percent: Int?
     var charging = false
     var replacesCompactMusic = false
-}
-
-struct DemoNotification: Equatable, Identifiable {
-    enum Source: String, CaseIterable {
-        case chatGPT = "ChatGPT"
-        case claude = "Claude"
-        case calendar = "Calendario"
-
-        var title: String {
-            switch self {
-            case .chatGPT: "Respuesta lista"
-            case .claude: "Tarea terminada"
-            case .calendar: "Evento en 10 minutos"
-            }
-        }
-
-        var message: String {
-            switch self {
-            case .chatGPT: "Tu resumen está preparado."
-            case .claude: "Ha terminado la revisión de Linde."
-            case .calendar: "Reunión de equipo"
-            }
-        }
-
-        var symbol: String {
-            switch self {
-            case .chatGPT: "bubble.left"
-            case .claude: "checkmark.circle"
-            case .calendar: "calendar"
-            }
-        }
-    }
-
-    let id = UUID()
-    let source: Source
-    let date = Date()
 }
 
 struct CalendarEntry: Equatable {
@@ -185,12 +150,11 @@ struct TrackPreviewMotion {
 
 final class NotchState: ObservableObject {
     enum LevelKeyStatus { case off, permissionRequired, unavailable, active }
-    enum Page { case dashboard, agenda, activity, settings }
+    enum Page { case dashboard, agenda, settings, permissions }
 
     static let compactMusicSideWidth: CGFloat = 44
     static let compactMusicWidthWithoutCutout: CGFloat = 128
     static let trackPreviewHeight: CGFloat = 49
-    static let notificationHeight: CGFloat = 77
     static let expandedMusicExtraHeight: CGFloat = 75
     static let expandedWidth: CGFloat = 414
 
@@ -203,8 +167,6 @@ final class NotchState: ObservableObject {
     @Published var anchor = NotchAnchor.screenTop
     @Published var battery: BatteryStatus?
     @Published var indicator: LevelIndicator?
-    @Published var notificationBanner: DemoNotification?
-    @Published private(set) var notifications: [DemoNotification] = []
     @Published var trackPreviewProgress: CGFloat = 0
     @Published var trackSwipeProgress: CGFloat = 0
     @Published var trackSwipeDirection: CGFloat = 0
@@ -221,6 +183,25 @@ final class NotchState: ObservableObject {
         didSet { UserDefaults.standard.set(replacesSystemIndicators, forKey: "replacesSystemIndicators") }
     }
     @Published var levelKeyStatus = LevelKeyStatus.off
+    @Published var accessibilityGranted = false
+    @Published var onboarded = UserDefaults.standard.bool(forKey: "onboarded") {
+        didSet { UserDefaults.standard.set(onboarded, forKey: "onboarded") }
+    }
+    @Published var opensAtLogin = SMAppService.mainApp.status == .enabled {
+        didSet { updateLoginItem() }
+    }
+
+    private func updateLoginItem() {
+        let service = SMAppService.mainApp
+        guard opensAtLogin != (service.status == .enabled) else { return }
+        do {
+            if opensAtLogin { try service.register() } else { try service.unregister() }
+        } catch {
+            NSLog("Linde: no se pudo cambiar el inicio de sesión: \(error.localizedDescription)")
+        }
+        if service.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
+        opensAtLogin = service.status == .enabled
+    }
 
     var allowsCompactMusic: Bool { !expanded && indicator?.replacesCompactMusic != true }
     var compactArtworkSize: CGFloat { cutoutWidth > 0 ? 24 : 20 }
@@ -232,8 +213,8 @@ final class NotchState: ObservableObject {
         switch page {
         case .dashboard: 204 + (music.track == nil ? 0 : Self.expandedMusicExtraHeight)
         case .agenda: 302
-        case .activity: 285
-        case .settings: 303
+        case .settings: 349
+        case .permissions: 290
         }
     }
 
@@ -264,10 +245,6 @@ final class NotchState: ObservableObject {
         let centerX = header.midX - (compactMusicWidth - Self.compactMusicSideWidth) / 2
         let size = compactArtworkSize
         return CGRect(x: centerX - size / 2, y: header.midY - size / 2, width: size, height: size)
-    }
-
-    func addNotification(_ notification: DemoNotification) {
-        notifications = [notification] + Array(notifications.prefix(7))
     }
 
     let music = MusicPlayback()

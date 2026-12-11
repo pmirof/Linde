@@ -9,8 +9,7 @@ struct NotchView: View {
     @ObservedObject var state: NotchState
     @ObservedObject var music: MusicPlayback
     var toggle: () -> Void
-    var requestLevelKeyAccess: () -> Void
-    var simulateNotification: () -> Void
+    var requestAccessibility: () -> Void
 
     var body: some View {
         VStack(spacing: 0) {
@@ -25,11 +24,6 @@ struct NotchView: View {
                     .frame(height: 51)
                     .padding(.bottom, 7)
                     .transition(.opacity)
-            } else if let notification = state.notificationBanner {
-                DemoNotificationRow(notification: notification, showsTime: false)
-                    .padding(.horizontal, 18)
-                    .frame(height: NotchState.notificationHeight)
-                    .transition(reduceMotion ? .identity : .offset(y: -8).combined(with: .opacity))
             } else if state.trackPreviewProgress > 0, let track = music.track, track.isPlaying {
                 trackPreview(track)
             }
@@ -46,11 +40,10 @@ struct NotchView: View {
         switch state.page {
         case .dashboard: dashboard
         case .agenda: AgendaPanel(agenda: state.agenda) { state.page = .dashboard }
-        case .activity:
-            ActivityPanel(notifications: state.notifications, simulate: simulateNotification) {
-                state.page = .dashboard
-            }
         case .settings: settings
+        case .permissions:
+            PermissionsPanel(state: state, agenda: state.agenda, music: music,
+                             requestAccessibility: requestAccessibility)
         }
     }
 
@@ -65,8 +58,7 @@ struct NotchView: View {
 
     private var header: some View {
         let track = state.allowsCompactMusic && music.track?.isPlaying == true ? music.track : nil
-        let showsNotification = state.notificationBanner != nil && state.indicator == nil
-        let actionLabel = state.expanded ? "Cerrar Linde" : (showsNotification ? "Abrir actividad" : "Abrir Linde")
+        let actionLabel = state.expanded ? "Cerrar Linde" : "Abrir Linde"
         return Button(action: toggle) {
             Group {
                 if !state.showsHeaderAccessories {
@@ -208,18 +200,6 @@ struct NotchView: View {
                 }
                 Spacer(minLength: 4)
                 Button {
-                    state.page = .activity
-                } label: {
-                    Image(systemName: "bell")
-                        .font(.system(size: 13))
-                        .frame(width: 27, height: 25)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(secondary)
-                .help("Actividad")
-                .accessibilityLabel("Actividad")
-                Button {
                     state.page = .settings
                 } label: {
                     Image(systemName: "gearshape")
@@ -253,6 +233,8 @@ struct NotchView: View {
             .accessibilityLabel("Volver al panel")
 
             VStack(alignment: .leading, spacing: 13) {
+                Toggle("Abrir al iniciar sesión", isOn: $state.opensAtLogin)
+                Divider()
                 Toggle("Toque háptico al pasar", isOn: $state.haptics)
                 Divider()
                 Toggle("Abrir al pasar el cursor", isOn: $state.expandOnHover)
@@ -263,7 +245,7 @@ struct NotchView: View {
                 Toggle("Mostrar solo los avisos de Linde", isOn: $state.replacesSystemIndicators)
                     .help("Sustituye los avisos de volumen y brillo al usar las teclas del Mac")
                 if state.levelKeyStatus == .permissionRequired {
-                    Button("Autorizar las teclas de volumen y brillo", action: requestLevelKeyAccess)
+                    Button("Autorizar las teclas de volumen y brillo", action: requestAccessibility)
                         .buttonStyle(.plain)
                         .foregroundStyle(accent)
                 } else if state.levelKeyStatus == .unavailable {
@@ -277,12 +259,20 @@ struct NotchView: View {
             .padding(14)
             .background(tile, in: RoundedRectangle(cornerRadius: 15))
 
-            Button {
-                NSApp.terminate(nil)
-            } label: {
-                Label("Salir de Linde", systemImage: "power")
-                    .font(.system(size: 12, weight: .medium))
+            HStack {
+                Button {
+                    NSApp.terminate(nil)
+                } label: {
+                    Label("Salir de Linde", systemImage: "power")
+                }
+                Spacer()
+                Button {
+                    state.page = .permissions
+                } label: {
+                    Label("Permisos", systemImage: "hand.raised")
+                }
             }
+            .font(.system(size: 12, weight: .medium))
             .buttonStyle(.plain)
             .foregroundStyle(secondary)
         }
@@ -345,83 +335,102 @@ private struct LevelSegments: View {
     }
 }
 
-private struct ActivityPanel: View {
-    let notifications: [DemoNotification]
-    let simulate: () -> Void
-    let goBack: () -> Void
+private struct PermissionsPanel: View {
+    @ObservedObject var state: NotchState
+    @ObservedObject var agenda: Agenda
+    @ObservedObject var music: MusicPlayback
+    let requestAccessibility: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Button(action: goBack) {
-                    Label("Actividad", systemImage: "chevron.left")
-                        .font(.system(size: 14, weight: .semibold))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Volver al panel")
-
-                Spacer()
-                smallButton("Simular notificación", action: simulate)
-            }
-
-            if notifications.isEmpty {
-                Text("Todavía no hay notificaciones.")
-                    .font(.system(size: 12))
-                    .foregroundStyle(secondary)
-            } else {
-                ViewThatFits(in: .vertical) {
-                    VStack(spacing: 6) { notificationRows }
-                    ScrollView { LazyVStack(spacing: 6) { notificationRows } }
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .padding(.horizontal, 19)
-        .padding(.top, 8)
-        .padding(.bottom, 14)
-    }
-
-    private var notificationRows: some View {
-        ForEach(notifications) { notification in
-            DemoNotificationRow(notification: notification, showsTime: true)
-                .padding(9)
-                .background(tile, in: RoundedRectangle(cornerRadius: 12))
-        }
-    }
-}
-
-private struct DemoNotificationRow: View {
-    let notification: DemoNotification
-    let showsTime: Bool
-
-    var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: notification.source.symbol)
-                .font(.system(size: 15, weight: .medium))
-                .foregroundStyle(accent)
-                .frame(width: 34, height: 34)
-                .background(accent.opacity(0.13), in: RoundedRectangle(cornerRadius: 9))
-                .accessibilityHidden(true)
-
-            VStack(alignment: .leading, spacing: 2) {
-                HStack {
-                    Text("\(notification.source.rawValue) · Prueba")
-                    Spacer(minLength: 5)
-                    if showsTime { Text(notification.date, style: .time) }
-                }
-                .font(.system(size: 10, weight: .medium))
-                .foregroundStyle(secondary)
-
-                Text(notification.source.title)
-                    .font(.system(size: 13, weight: .semibold))
-
-                Text(notification.source.message)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(state.onboarded ? "Permisos" : "Te presentamos Linde")
+                    .font(.system(size: 16, weight: .semibold, design: .rounded))
+                    .accessibilityAddTraits(.isHeader)
+                Text("Elige qué ver en el notch. Puedes cambiarlo en Ajustes.")
                     .font(.system(size: 11))
                     .foregroundStyle(secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .lineLimit(1)
+
+            VStack(spacing: 7) {
+                row("accessibility", "Volumen, brillo y concentración",
+                    "macOS lo llama Accesibilidad.", granted: state.accessibilityGranted) {
+                    smallButton("Activar", action: requestAccessibility)
+                }
+                row("calendar", "Calendario", calendarDetail, granted: agenda.access == .available) {
+                    if agenda.access == .requestable {
+                        smallButton("Conectar") { agenda.request() }.disabled(agenda.requesting)
+                    }
+                }
+                row("music.note", "Música", musicDetail, granted: !music.enabled.isEmpty) {
+                    ForEach(music.players, id: \.self) { player in
+                        smallButton(player.title) { music.connect(player) }
+                            .accessibilityLabel("Conectar \(player.title)")
+                            .disabled(music.pendingPlayer != nil)
+                    }
+                }
+            }
+
+            Button {
+                state.onboarded = true
+                state.page = .dashboard
+            } label: {
+                Text(state.onboarded ? "Listo" : "Empezar")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.black)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 30)
+                    .background(accent, in: Capsule())
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
         }
-        .accessibilityElement(children: .combine)
+        .padding(.horizontal, 19)
+        .padding(.top, 6)
+    }
+
+    private var calendarDetail: String {
+        agenda.access == .restricted
+            ? "Actívalo en Privacidad y seguridad → Calendarios."
+            : "Tus próximos eventos."
+    }
+
+    private var musicDetail: String {
+        if let message = music.permissionMessage { return message }
+        return music.players.isEmpty && music.enabled.isEmpty
+            ? "Abre Música o Spotify para conectarla."
+            : "La canción que suena y sus controles."
+    }
+
+    private func row<Action: View>(_ symbol: String, _ title: String, _ detail: String, granted: Bool,
+                                   @ViewBuilder action: () -> Action) -> some View {
+        HStack(spacing: 11) {
+            Image(systemName: symbol)
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(accent)
+                .frame(width: 22)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.system(size: 12, weight: .semibold))
+                Text(detail)
+                    .font(.system(size: 11))
+                    .foregroundStyle(secondary)
+                    .lineLimit(2)
+            }
+            Spacer(minLength: 4)
+            if granted {
+                Image(systemName: "checkmark.circle.fill")
+                    .foregroundStyle(accent)
+                    .accessibilityLabel("Activado")
+            } else {
+                action()
+            }
+        }
+        .padding(.horizontal, 12)
+        .frame(height: 54)
+        .background(tile, in: RoundedRectangle(cornerRadius: 13))
+        .accessibilityElement(children: .contain)
     }
 }
 
