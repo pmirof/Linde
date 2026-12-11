@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>es</string>
+    <key>CFBundleDisplayName</key>
+    <string>Linde</string>
+    <key>CFBundleExecutable</key>
+    <string>Linde</string>
+    <key>CFBundleIconFile</key>
+    <string>Linde</string>
+    <key>CFBundleIdentifier</key>
+    <string>local.linde.notch</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundleName</key>
+    <string>Linde</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>1.0</string>
+    <key>CFBundleVersion</key>
+    <string>1</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>14.0</string>
+    <key>LSUIElement</key>
+    <true/>
+    <key>NSAppleEventsUsageDescription</key>
+    <string>Linde muestra la canción actual y controla la reproducción en Música o Spotify.</string>
+    <key>NSCalendarsFullAccessUsageDescription</key>
+    <string>Linde lee tu próximo evento para mostrarlo en el notch.</string>
+    <key>NSCalendarsUsageDescription</key>
+    <string>Linde lee tu próximo evento para mostrarlo en el notch.</string>
+    <key>NSPrefersDisplaySafeAreaCompatibilityMode</key>
+    <false/>
+</dict>
+</plist>
