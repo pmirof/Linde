@@ -1,20 +1,37 @@
+<div align="center">
+
+<img src="AppIcon.png" width="112" alt="">
+
 # Linde
 
-App nativa para el notch del MacBook, para macOS 14 o posterior.
+La música, el calendario, el volumen y el brillo, en el notch de tu Mac.
 
-Haz clic en cualquier parte del notch visible para desplegar el panel. Para cerrarlo, haz clic en la cabecera. Al pasar el cursor sobre el notch, el trackpad da un toque háptico si admite Force Touch. El icono de ondas de la barra de menús también da acceso al panel y a los ajustes.
+**[Descargar Linde](https://github.com/pmirof/Linde/releases/latest/download/Linde.dmg)**
 
-- **Música.** Abre Música de Apple o Spotify y conéctalo desde el panel. Linde pide permiso de Automatización para leer la canción y controlar la reproducción. Con el panel cerrado, el notch muestra la portada y un indicador de reproducción. El título y el artista aparecen brevemente al iniciar la reproducción o al cambiar de canción, y también mientras dejas el cursor sobre la portada.
-- **Batería.** El panel muestra el porcentaje y el estado de carga. Al conectar el cargador aparece un aviso animado.
-- **Volumen y brillo.** En los ajustes de Linde, activa **Mostrar solo los avisos de Linde** y autoriza Accesibilidad cuando macOS lo pida. Al usar las teclas de una salida de audio compatible o de la pantalla integrada, se muestra el nivel junto al notch. Al desaparecer el aviso, vuelve a aparecer la canción si sigue sonando. macOS se encarga de los controles que Linde no puede ajustar.
-- **Calendario.** Pulsa **Conectar Calendario** y concede acceso para ver el siguiente evento. Pulsa la tarjeta **Calendario** para consultar la agenda de los próximos siete días.
-- **Concentración.** Al activar un modo de concentración, el notch muestra un aviso.
+<sub>Castellano · [Català](README.ca.md) · [English](README.en.md)</sub>
 
-Con el cursor sobre la cabecera del notch, desliza dos dedos hacia abajo para abrirlo o hacia arriba para cerrarlo. Mientras se muestra la canción en el notch cerrado, desliza a la derecha para pasar a la siguiente pista o a la izquierda para volver a la anterior.
+</div>
 
-La primera vez que se abre, Linde explica qué permisos usa y deja elegirlos. Después se cambian en **Ajustes > Permisos**.
+![El notch se abre y muestra la canción que suena y el próximo evento; después, un aviso de volumen y otro de concentración](docs/linde.gif)
 
-El engranaje permite abrir Linde al iniciar sesión, activar la apertura al pasar el cursor y desactivar el toque háptico o los gestos del trackpad.
+## Qué hace
+
+- **Música.** Muestra la portada de lo que suena en Música o Spotify. Abre el panel para ver los controles, o desliza dos dedos sobre el notch para cambiar de canción.
+- **Volumen y brillo.** Sustituye los avisos de macOS por una barra de 16 tramos.
+- **Calendario.** Tu próximo evento y la agenda de los siete días siguientes.
+- **Concentración y batería.** Avisa al activar un modo de concentración y al conectar el cargador.
+
+Haz clic en el notch para abrirlo, o desliza hacia abajo con dos dedos. El icono de ondas de la barra de menús también lo abre.
+
+## Instalarla
+
+1. Descarga [Linde.dmg](https://github.com/pmirof/Linde/releases/latest/download/Linde.dmg) y ábrelo.
+2. Arrastra Linde a Aplicaciones.
+3. La primera vez el Mac la bloqueará, porque aún no está verificada por Apple. Ve a **Ajustes del Sistema > Privacidad y seguridad** y pulsa **Abrir igualmente**.
+
+Necesitas un Mac con chip de Apple y macOS 14 o posterior.
+
+Al abrirla, Linde explica qué permisos usa y los pide solo si tú quieres. Después los encuentras en **Ajustes > Permisos**.
 
 ## Accesibilidad
 
@@ -24,8 +41,6 @@ Linde usa el permiso de Accesibilidad para tres cosas:
 - Saber si un menú llega hasta el notch. En ese caso, el notch cerrado se encoge al ancho de la cámara. Abierto o con un aviso, el panel siempre queda en la línea del notch.
 - Detectar los modos de concentración, por el icono que macOS muestra en la barra de menús. En Ajustes del Sistema, el icono de concentración debe estar en **Mostrar al activarse**.
 
-La compilación firma con tu certificado Apple Development, si existe, para que el permiso persista entre compilaciones.
-
 ## Compilar
 
 ```sh
@@ -33,7 +48,7 @@ bash scripts/build-app.sh
 open dist/Linde.app
 ```
 
-La compilación usa Swift y las herramientas de Xcode. El brillo integrado usa la interfaz privada de macOS DisplayServices, cargada en tiempo de ejecución. Si esa interfaz no está disponible, los demás controles siguen funcionando.
+La compilación firma con tu certificado Apple Development, si existe, para que los permisos se conserven entre compilaciones. Usa Swift y las herramientas de Xcode. El brillo integrado usa la interfaz privada de macOS DisplayServices, cargada en tiempo de ejecución. Si esa interfaz no está disponible, los demás controles siguen funcionando.
 
 ## Crear el instalador
 
@@ -41,4 +56,8 @@ La compilación usa Swift y las herramientas de Xcode. El brillo integrado usa l
 bash scripts/build-dmg.sh
 ```
 
-Genera `dist/Linde-1.0.dmg`, para Macs con chip de Apple. Va firmado sin identidad, para no publicar el correo del certificado de desarrollo. Por eso macOS bloquea la primera apertura y cada actualización vuelve a pedir los permisos. Ambas cosas se resuelven con un certificado Developer ID.
+Genera `dist/Linde-1.0.dmg`, para Macs con chip de Apple. Va firmado sin identidad de desarrollador, así que macOS bloquea la primera apertura y cada actualización vuelve a pedir los permisos. Ambas cosas se resuelven con un certificado Developer ID.
+
+## Licencia
+
+[MIT](LICENSE). Puedes usar y modificar Linde, siempre que conserves el aviso de autoría.
