@@ -117,6 +117,7 @@ final class LindeApp: NSObject, NSApplicationDelegate {
     private var occupiedMenuBarFrames: [CGRect]?
     private var checkingMenuBar = false
     private var focusActive: Bool?
+    private var askedForAccessibility = false
     private var indicatorExpires: TimeInterval = 0
     private var trackSwipeExpires: TimeInterval = 0
     private var trackPreviewExpires: TimeInterval = 0
@@ -225,7 +226,8 @@ final class LindeApp: NSObject, NSApplicationDelegate {
         let host = NotchHostingView(rootView: NotchView(
             state: state, music: state.music,
             toggle: { [weak self] in self?.toggleFromNotch() },
-            requestAccessibility: { [weak self] in self?.requestAccessibility() }
+            requestAccessibility: { [weak self] in self?.requestAccessibility() },
+            relaunch: { [weak self] in self?.relaunch() }
         ))
         host.sizingOptions = []
         panel.contentView = NotchContentView(host: host)
@@ -676,7 +678,21 @@ final class LindeApp: NSObject, NSApplicationDelegate {
 
     private func requestAccessibility() {
         let promptKey = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
-        _ = AXIsProcessTrustedWithOptions([promptKey: true] as CFDictionary)
+        guard !AXIsProcessTrustedWithOptions([promptKey: true] as CFDictionary) else { return }
+        if askedForAccessibility,
+           let settings = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+            NSWorkspace.shared.open(settings)
+        }
+        askedForAccessibility = true
+    }
+
+    private func relaunch() {
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.createsNewApplicationInstance = true
+        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: configuration) { _, error in
+            guard error == nil else { return }
+            DispatchQueue.main.async { NSApp.terminate(nil) }
+        }
     }
 
     private func refreshLevelKeys() {
@@ -684,7 +700,7 @@ final class LindeApp: NSObject, NSApplicationDelegate {
         if !state.replacesSystemIndicators {
             levelKeys.stop()
             status = .off
-        } else if !CGPreflightPostEventAccess() {
+        } else if !AXIsProcessTrusted() && !CGPreflightPostEventAccess() {
             levelKeys.stop()
             status = .permissionRequired
         } else {

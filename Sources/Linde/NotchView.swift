@@ -10,6 +10,7 @@ struct NotchView: View {
     @ObservedObject var music: MusicPlayback
     var toggle: () -> Void
     var requestAccessibility: () -> Void
+    var relaunch: () -> Void
 
     var body: some View {
         VStack(spacing: 0) {
@@ -249,9 +250,9 @@ struct NotchView: View {
                         .buttonStyle(.plain)
                         .foregroundStyle(accent)
                 } else if state.levelKeyStatus == .unavailable {
-                    Text("El control de las teclas no está disponible en esta sesión")
-                        .font(.system(size: 11))
-                        .foregroundStyle(secondary)
+                    Button("Reiniciar Linde para activar las teclas", action: relaunch)
+                        .buttonStyle(.plain)
+                        .foregroundStyle(accent)
                 }
             }
             .font(.system(size: 13))

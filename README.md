@@ -56,7 +56,7 @@ La compilación firma con tu certificado Apple Development, si existe, para que 
 bash scripts/build-dmg.sh
 ```
 
-Genera `dist/Linde-1.0.dmg`, para Macs con chip de Apple. Va firmado sin identidad de desarrollador, así que macOS bloquea la primera apertura y cada actualización vuelve a pedir los permisos. Ambas cosas se resuelven con un certificado Developer ID.
+Genera el `.dmg` en `dist/`, para Macs con chip de Apple. Va firmado sin identidad de desarrollador, así que macOS bloquea la primera apertura y cada actualización vuelve a pedir los permisos. Ambas cosas se resuelven con un certificado Developer ID.
 
 ## Licencia
 
