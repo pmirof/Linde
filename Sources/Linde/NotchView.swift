@@ -301,6 +301,7 @@ struct NotchView: View {
                 Text(indicator.title)
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(accent)
+                    .fixedSize()
             }
             if let percent = indicator.percent, indicator.replacesCompactMusic {
                 LevelSegments(percent: percent)

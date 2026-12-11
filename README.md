@@ -8,6 +8,7 @@ Abre [Linde.app](dist/Linde.app). Haz clic en cualquier parte del notch visible 
 - **Batería.** El panel muestra el porcentaje y el estado de carga. Al conectar el cargador aparece un aviso animado.
 - **Volumen y brillo.** En los ajustes de Linde, activa **Mostrar solo los avisos de Linde** y autoriza el control de las teclas cuando macOS lo pida. Al usar las teclas de una salida de audio compatible o de la pantalla integrada, se muestra el nivel junto al notch. Al desaparecer el aviso, vuelve a aparecer la canción si sigue sonando. macOS se encarga de los controles que Linde no puede ajustar.
 - **Calendario.** Pulsa **Conectar Calendario** y concede acceso para ver el siguiente evento. Pulsa la tarjeta **Calendario** para consultar la agenda de los próximos siete días.
+- **Concentración.** Al activar un modo de concentración, el notch muestra un aviso.
 - **Notificaciones de prueba.** Elige **Simular notificación** en el menú de Linde o desde **Actividad**, accesible con la campana del panel. Linde alterna ejemplos de ChatGPT, Claude y Calendario. Haz clic sobre el aviso para verlo en Actividad.
 
 Con el cursor sobre la cabecera del notch, desliza dos dedos hacia abajo para abrirlo o hacia arriba para cerrarlo. Mientras se muestra la canción en el notch cerrado, desliza a la derecha para pasar a la siguiente pista o a la izquierda para volver a la anterior.
@@ -16,7 +17,13 @@ El engranaje permite activar la apertura al pasar el cursor y desactivar el toqu
 
 ## Accesibilidad
 
-Linde pide permiso de Accesibilidad para saber qué ocupa la barra de menús. Sin él, el panel se queda en la línea del notch aunque tape algún icono. Con él, baja bajo la barra solo si hay un solapamiento real. La compilación firma con tu certificado Apple Development, si existe, para que el permiso persista entre compilaciones.
+Linde usa el permiso de Accesibilidad para tres cosas:
+
+- Sustituir los avisos de volumen y brillo de macOS.
+- Saber si un menú llega hasta el notch. En ese caso, el notch cerrado se encoge al ancho de la cámara. Abierto o con un aviso, el panel siempre queda en la línea del notch.
+- Detectar los modos de concentración, por el icono que macOS muestra en la barra de menús. En Ajustes del Sistema, el icono de concentración debe estar en **Mostrar al activarse**.
+
+La compilación firma con tu certificado Apple Development, si existe, para que el permiso persista entre compilaciones.
 
 ## Compilar
 

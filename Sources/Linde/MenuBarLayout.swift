@@ -1,5 +1,11 @@
 import ApplicationServices
 
+func attribute(_ name: String, on element: AXUIElement) -> CFTypeRef? {
+    var value: CFTypeRef?
+    guard AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success else { return nil }
+    return value
+}
+
 enum NotchAnchor: Equatable {
     case screenTop
     case cameraOnly(height: CGFloat)
@@ -73,12 +79,6 @@ struct MenuBarLayout: Equatable {
             return frame.intersects(band) ? frame : nil
         }
         return items.isEmpty ? nil : items
-    }
-
-    private func attribute(_ name: String, on element: AXUIElement) -> CFTypeRef? {
-        var value: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success else { return nil }
-        return value
     }
 
     private func screenFrame(_ rect: CGRect) -> CGRect {

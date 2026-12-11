@@ -94,6 +94,7 @@ final class LindeApp: NSObject, NSApplicationDelegate {
     private var placement: NotchPlacement?
     /// Where the visible surface ends up; the window may be larger while it animates.
     private var surfaceFrame = NSRect.zero
+    private var surfaceAnchor = NotchAnchor.screenTop
     private var resizeID = 0
     private var resizing = false
     private var statusItem: NSStatusItem?
@@ -115,6 +116,7 @@ final class LindeApp: NSObject, NSApplicationDelegate {
     private var menuBarLayout: MenuBarLayout?
     private var occupiedMenuBarFrames: [CGRect]?
     private var checkingMenuBar = false
+    private var focusActive: Bool?
     private var indicatorExpires: TimeInterval = 0
     private var notificationExpires: TimeInterval = 0
     private var nextDemoNotification = 0
@@ -285,35 +287,49 @@ final class LindeApp: NSObject, NSApplicationDelegate {
             currentLayout = nil
         }
 
-        if menuBarLayout != currentLayout {
+        // Switching apps keeps the previous frames until the new ones arrive, so the notch doesn't flicker.
+        if menuBarLayout?.band != currentLayout?.band {
             menuBarLayout = currentLayout
             occupiedMenuBarFrames = nil
             layoutPanel()
+        } else {
+            menuBarLayout = currentLayout
         }
         guard let currentLayout, !checkingMenuBar else { return }
         let systemMenuHosts = ["com.apple.controlcenter", "com.apple.systemuiserver", "com.apple.menubaragent"]
-        let statusProcesses = NSWorkspace.shared.runningApplications
-            .filter { app in
-                app.activationPolicy != .prohibited || systemMenuHosts.contains(app.bundleIdentifier?.lowercased() ?? "")
-            }
+        let apps = NSWorkspace.shared.runningApplications
+        let menuHosts = apps.filter { systemMenuHosts.contains($0.bundleIdentifier?.lowercased() ?? "") }
+            .map(\.processIdentifier)
+        let statusProcesses = apps
+            .filter { $0.activationPolicy != .prohibited || menuHosts.contains($0.processIdentifier) }
             .map(\.processIdentifier)
             .sorted()
         checkingMenuBar = true
         DispatchQueue.global(qos: .utility).async { [weak self] in
+            let focus = FocusMode.isActive(menuBarHosts: menuHosts)
             let frames = currentLayout.occupiedFrames(statusProcesses: statusProcesses)
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.checkingMenuBar = false
+                if let focus { self.updateFocus(focus) }
                 guard self.menuBarLayout == currentLayout else {
                     self.nextMenuBarCheck = 0
                     return
                 }
                 if self.occupiedMenuBarFrames != frames {
                     self.occupiedMenuBarFrames = frames
-                    self.layoutPanel()
+                    self.layoutPanel(animation: Self.closeAnimation)
                 }
             }
         }
+    }
+
+    private func updateFocus(_ active: Bool) {
+        if active, focusActive == false {
+            show(LevelIndicator(title: "Concentración activada", symbol: "moon.fill", percent: nil),
+                 at: ProcessInfo.processInfo.systemUptime)
+        }
+        focusActive = active
     }
 
     private static let openAnimation = Animation.spring(duration: 0.36, bounce: 0)
@@ -346,28 +362,29 @@ final class LindeApp: NSObject, NSApplicationDelegate {
         let bar = placement.menuBarBand
         let occupied = menuBarLayout?.band == bar ? occupiedMenuBarFrames : nil
         let intended = placement.frame(width: width, height: placement.headerHeight + bodyHeight)
-        let anchor = MenuBarLayout.anchor(for: intended, cameraWidth: placement.cutoutWidth,
-                                          relativeTo: bar, occupied: occupied)
+        // Open or showing a notice, the panel stays on the notch line even if it briefly covers menus.
+        let showsBody = state.expanded || hasIndicator || state.notificationBanner != nil
+        let anchor = showsBody && placement.cutoutWidth > 0
+            ? .screenTop
+            : MenuBarLayout.anchor(for: intended, cameraWidth: placement.cutoutWidth, relativeTo: bar, occupied: occupied)
+        var level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)
         var headerHeight = placement.headerHeight
         if case .cameraOnly(let barHeight) = anchor {
             headerHeight = max(headerHeight, barHeight + 6)
-            if !state.expanded && !hasIndicator && state.notificationBanner == nil {
-                let progress = showingMusic ? min(1, state.trackPreviewProgress) : 0
-                width = placement.cutoutWidth + max(0, 244 - placement.cutoutWidth) * progress
-            }
+            let progress = showingMusic ? min(1, state.trackPreviewProgress) : 0
+            width = placement.cutoutWidth + max(0, 244 - placement.cutoutWidth) * progress
+            if width > placement.cutoutWidth { level = .floating }
         }
         var frame = placement.frame(width: width, height: headerHeight + bodyHeight)
         if anchor == .belowMenuBar { frame.origin.y += bar.minY - frame.maxY - 2 }
-        if state.anchor != anchor { state.anchor = anchor }
         if state.headerHeight != headerHeight { state.headerHeight = headerHeight }
-        let level = state.showsHeaderAccessories || width <= placement.cutoutWidth
-            ? NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1) : .floating
         if panel.level != level { panel.level = level }
-        resizeSurface(of: panel, to: frame, animation: animation)
+        resizeSurface(of: panel, to: frame, anchor: anchor, animation: animation)
         if !panel.isVisible { panel.orderFrontRegardless() }
     }
 
-    private func resizeSurface(of panel: NotchPanel, to frame: NSRect, animation: Animation?) {
+    private func resizeSurface(of panel: NotchPanel, to frame: NSRect, anchor: NotchAnchor, animation: Animation?) {
+        surfaceAnchor = anchor
         let unchanged = state.surfaceSize == frame.size && surfaceFrame == frame
         if unchanged && resizing { return }
         let keepsTop = panel.frame.maxY == frame.maxY
@@ -376,18 +393,22 @@ final class LindeApp: NSObject, NSApplicationDelegate {
         guard !unchanged, let animation, keepsTop, panel.isVisible,
               !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
             resizing = false
+            if state.anchor != anchor { state.anchor = anchor }
             if state.surfaceSize != frame.size { state.surfaceSize = frame.size }
             if panel.frame != frame { panel.setFrame(frame, display: true) }
             return
         }
         let id = resizeID
         resizing = true
+        // The shape only leaves the notch line once it has finished shrinking.
+        if anchor == .screenTop, state.anchor != anchor { state.anchor = anchor }
         panel.setFrame(panel.frame.union(frame), display: true)
         withAnimation(animation, completionCriteria: .removed) {
             state.surfaceSize = frame.size
         } completion: { [weak self, weak panel] in
             guard let self, let panel, self.resizeID == id else { return }
             self.resizing = false
+            if self.state.anchor != self.surfaceAnchor { self.state.anchor = self.surfaceAnchor }
             panel.setFrame(self.surfaceFrame, display: true)
         }
     }
@@ -731,7 +752,7 @@ final class LindeApp: NSObject, NSApplicationDelegate {
     }
 
     private func show(_ indicator: LevelIndicator, at now: TimeInterval) {
-        indicatorExpires = now + (indicator.charging ? 2.8 : 1.65)
+        indicatorExpires = now + (indicator.replacesCompactMusic ? 1.65 : 2.8)
         if indicator.replacesCompactMusic {
             trackPreviewExpires = 0
             clearTrackSwipe()
