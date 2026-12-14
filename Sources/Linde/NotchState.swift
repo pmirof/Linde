@@ -150,7 +150,7 @@ struct TrackPreviewMotion {
 
 final class NotchState: ObservableObject {
     enum LevelKeyStatus { case off, permissionRequired, unavailable, active }
-    enum Page { case dashboard, agenda, settings, permissions }
+    enum Page { case dashboard, agenda, settings, permissions, modules }
 
     static let compactMusicSideWidth: CGFloat = 44
     static let compactMusicWidthWithoutCutout: CGFloat = 128
@@ -181,6 +181,9 @@ final class NotchState: ObservableObject {
     }
     @Published var replacesSystemIndicators = UserDefaults.standard.object(forKey: "replacesSystemIndicators") as? Bool ?? true {
         didSet { UserDefaults.standard.set(replacesSystemIndicators, forKey: "replacesSystemIndicators") }
+    }
+    @Published var menuDrawerEnabled = UserDefaults.standard.bool(forKey: "modules.menuDrawer.enabled") {
+        didSet { UserDefaults.standard.set(menuDrawerEnabled, forKey: "modules.menuDrawer.enabled") }
     }
     @Published var levelKeyStatus = LevelKeyStatus.off
     @Published var accessibilityGranted = false
@@ -215,6 +218,7 @@ final class NotchState: ObservableObject {
         case .agenda: 302
         case .settings: 349
         case .permissions: 290
+        case .modules: 265
         }
     }
 

@@ -88,6 +88,8 @@ private struct NotchPlacement {
 @main
 final class LindeApp: NSObject, NSApplicationDelegate {
     private let state = NotchState()
+    private let modules = LindeModuleRegistry()
+    private let menuDrawer = MenuDrawerModule()
     private let brightness = DisplayBrightness()
     private let levelKeys = SystemLevelKeys()
     private var panel: NotchPanel?
@@ -134,6 +136,15 @@ final class LindeApp: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         createPanel()
         createMenu()
+        modules.register(menuDrawer)
+        modules.setEnabled(state.menuDrawerEnabled, id: menuDrawer.id)
+        state.$menuDrawerEnabled.dropFirst().removeDuplicates()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] enabled in
+                guard let self else { return }
+                self.modules.setEnabled(enabled, id: self.menuDrawer.id)
+            }
+            .store(in: &observations)
         findDisplay()
         state.music.$track
             .removeDuplicates { previous, current in
@@ -195,6 +206,7 @@ final class LindeApp: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        modules.stopAll()
         polling?.invalidate()
         trackPreviewTimer?.invalidate()
         levelKeys.stop()
@@ -240,6 +252,7 @@ final class LindeApp: NSObject, NSApplicationDelegate {
         for (title, action, key) in [
             ("Abrir Linde", #selector(openDashboard), ""),
             ("Ajustes de Linde", #selector(openSettings), ","),
+            ("Módulos", #selector(openModules), ""),
             ("Salir de Linde", #selector(quit), "q")
         ] {
             if key == "q" { menu.addItem(.separator()) }
@@ -494,6 +507,11 @@ final class LindeApp: NSObject, NSApplicationDelegate {
 
     @objc private func openSettings() {
         state.page = .settings
+        setExpanded(true, pin: true)
+    }
+
+    @objc private func openModules() {
+        state.page = .modules
         setExpanded(true, pin: true)
     }
 

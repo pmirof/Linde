@@ -41,6 +41,7 @@ struct NotchView: View {
         case .dashboard: dashboard
         case .agenda: AgendaPanel(agenda: state.agenda) { state.page = .dashboard }
         case .settings: settings
+        case .modules: modulesPage
         case .permissions:
             PermissionsPanel(state: state, agenda: state.agenda, music: music,
                              requestAccessibility: requestAccessibility)
@@ -267,6 +268,12 @@ struct NotchView: View {
                 }
                 Spacer()
                 Button {
+                    state.page = .modules
+                } label: {
+                    Label("Módulos", systemImage: "square.grid.2x2")
+                }
+                Spacer()
+                Button {
                     state.page = .permissions
                 } label: {
                     Label("Permisos", systemImage: "hand.raised")
@@ -275,6 +282,43 @@ struct NotchView: View {
             .font(.system(size: 12, weight: .medium))
             .buttonStyle(.plain)
             .foregroundStyle(secondary)
+        }
+        .padding(.horizontal, 19)
+        .padding(.top, 8)
+    }
+
+    private var modulesPage: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Button {
+                state.page = .settings
+            } label: {
+                Label("Módulos", systemImage: "chevron.left")
+                    .font(.system(size: 14, weight: .semibold))
+            }
+            .buttonStyle(.plain)
+            VStack(alignment: .leading, spacing: 9) {
+                HStack(spacing: 10) {
+                    Image(systemName: "square.grid.2x2")
+                        .font(.system(size: 20)).foregroundStyle(accent)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Cajón de iconos").font(.system(size: 14, weight: .semibold))
+                        Text("Organiza la barra de menús.")
+                            .font(.system(size: 11)).foregroundStyle(secondary)
+                    }
+                    Spacer()
+                    Toggle("Cajón de iconos", isOn: $state.menuDrawerEnabled)
+                        .labelsHidden().toggleStyle(NotchSwitch())
+                }
+                Divider()
+                Text("Añade un icono independiente junto a los controles del sistema, fuera del notch. Desactivarlo restaura la barra y libera sus recursos.")
+                    .font(.system(size: 12)).foregroundStyle(secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(14)
+            .background(tile, in: RoundedRectangle(cornerRadius: 15))
+            Text("Los módulos son opcionales y no modifican el funcionamiento del notch.")
+                .font(.system(size: 11)).foregroundStyle(secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, 19)
         .padding(.top, 8)
