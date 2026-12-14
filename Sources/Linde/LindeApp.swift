@@ -319,7 +319,7 @@ final class LindeApp: NSObject, NSApplicationDelegate {
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.checkingMenuBar = false
-                if let focus { self.updateFocus(focus) }
+                if let focus, !DrawerVisibility27.hidingMenuBar { self.updateFocus(focus) }
                 guard self.menuBarLayout == currentLayout else {
                     self.nextMenuBarCheck = 0
                     return

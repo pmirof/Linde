@@ -1,13 +1,18 @@
 import AppKit
 import Darwin
 
-/// Experimental, isolated macOS 27 backend. Never starts automatically.
+/// Removes icons from the macOS 27 menu bar without sending them to its overflow menu («).
+/// macOS only honours the allow list for apps installed in /Applications, Linde included.
 /// The private assertion can change or disappear in a future OS release.
 final class DrawerVisibility27 {
     private var framework: UnsafeMutableRawPointer?
     private var active: NSObject?
     private var pending: NSObject?
     private var generation = 0
+    private static var hiddenUntil = Date.distantPast
+
+    /// macOS also hides the Focus moon meanwhile, and shows it again shortly after restoring.
+    static var hidingMenuBar: Bool { hiddenUntil > Date() }
 
     var available: Bool {
         if framework == nil {
@@ -21,15 +26,16 @@ final class DrawerVisibility27 {
             && c.instancesRespond(to: NSSelectorFromString("initWithAllowedSystemItems:allowedBundleIdentifiers:"))
     }
 
-    func hide(_ bundles: Set<String>, completion: @escaping (Bool) -> Void) {
+    func hide(_ bundles: Set<String>, keeping known: Set<String>, completion: @escaping (Bool) -> Void) {
         restore()
+        Self.hiddenUntil = .distantFuture
         guard !bundles.isEmpty, available,
               let assertion = NSClassFromString("MBAssessmentModeAssertion") as? NSObject.Type,
               let config = NSClassFromString("MBAssessmentModeConfiguration") as? NSObject.Type,
               let allocated = config.perform(NSSelectorFromString("alloc"))?.takeUnretainedValue()
         else { completion(false); return }
         let allowed = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
-            .subtracting(bundles).union([Bundle.main.bundleIdentifier ?? "", "com.apple.MenuBarAgent",
+            .union(known).subtracting(bundles).union([Bundle.main.bundleIdentifier ?? "", "com.apple.MenuBarAgent",
                                          "com.apple.controlcenter", "com.apple.systemuiserver"])
             .filter { !$0.isEmpty }.sorted()
         let systems = (0...8).map { NSNumber(value: $0) }
@@ -59,6 +65,7 @@ final class DrawerVisibility27 {
 
     func restore() {
         generation += 1
+        if Self.hiddenUntil > Date() { Self.hiddenUntil = Date().addingTimeInterval(2) }
         if let pending { invalidate(pending) }
         if let active { invalidate(active) }
         pending = nil

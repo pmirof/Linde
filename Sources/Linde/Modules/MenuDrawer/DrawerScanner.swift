@@ -8,6 +8,7 @@ struct DrawerItem: Identifiable {
     let name: String
     let identifier: String?
     let index: Int
+    let x: CGFloat?
     var id: String { "\(pid):\(index):\(identifier ?? "")" }
 }
 
@@ -47,6 +48,13 @@ enum DrawerScanner {
             .compactMap { $0 }.first { !$0.isEmpty } ?? fallback
     }
 
+    private static func position(_ element: AXUIElement) -> CGPoint? {
+        guard let raw = attribute(kAXPositionAttribute, on: element),
+              CFGetTypeID(raw) == AXValueGetTypeID() else { return nil }
+        var point = CGPoint.zero
+        return AXValueGetValue(raw as! AXValue, .cgPoint, &point) ? point : nil
+    }
+
     private static func canPress(_ element: AXUIElement) -> Bool {
         var actions: CFArray?
         guard AXUIElementCopyActionNames(element, &actions) == .success else { return false }
@@ -56,12 +64,14 @@ enum DrawerScanner {
     static func scan(_ processes: [DrawerProcess]) -> [DrawerItem] {
         guard AXIsProcessTrusted() else { return [] }
         return processes.flatMap { process -> [DrawerItem] in
-            elements(process.pid).enumerated().compactMap { index, element in
+            elements(process.pid).enumerated().compactMap { index, element -> DrawerItem? in
                 AXUIElementSetMessagingTimeout(element, 0.06)
                 guard canPress(element) else { return nil }
-                return DrawerItem(pid: process.pid, bundle: process.bundle, appName: process.name,
-                                  name: name(element, fallback: process.name),
-                                  identifier: text(element, kAXIdentifierAttribute), index: index)
+                let title = name(element, fallback: process.name)
+                let identifier = text(element, kAXIdentifierAttribute)
+                let x = position(element)?.x
+                return DrawerItem(pid: process.pid, bundle: process.bundle, appName: process.name, name: title,
+                                  identifier: identifier, index: index, x: x)
             }
         }.sorted { a, b in
             a.appName == b.appName ? a.index < b.index : a.appName.localizedStandardCompare(b.appName) == .orderedAscending
