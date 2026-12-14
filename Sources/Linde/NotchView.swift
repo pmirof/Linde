@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 
 private let accent = Color(red: 0.79, green: 0.91, blue: 0.56)
 private let secondary = Color(white: 0.67)
@@ -91,11 +92,11 @@ struct NotchView: View {
     }
 
     private var headerMark: some View {
-        Image(systemName: state.hovering ? "waveform" : "waveform.path")
-            .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(state.hovering || state.expanded ? accent : secondary)
+        Image(nsImage: LindeBrand.icon(size: 16))
+            .resizable()
+            .scaledToFit()
+            .frame(width: 16, height: 16)
             .frame(width: 19)
-            .symbolEffect(.bounce, value: state.hovering)
             .accessibilityHidden(true)
     }
 

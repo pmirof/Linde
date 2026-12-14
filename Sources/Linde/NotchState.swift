@@ -182,7 +182,7 @@ final class NotchState: ObservableObject {
     @Published var replacesSystemIndicators = UserDefaults.standard.object(forKey: "replacesSystemIndicators") as? Bool ?? true {
         didSet { UserDefaults.standard.set(replacesSystemIndicators, forKey: "replacesSystemIndicators") }
     }
-    @Published var menuDrawerEnabled = UserDefaults.standard.bool(forKey: "modules.menuDrawer.enabled") {
+    @Published var menuDrawerEnabled = UserDefaults.standard.object(forKey: "modules.menuDrawer.enabled") as? Bool ?? true {
         didSet { UserDefaults.standard.set(menuDrawerEnabled, forKey: "modules.menuDrawer.enabled") }
     }
     @Published var levelKeyStatus = LevelKeyStatus.off

@@ -246,7 +246,7 @@ final class LindeApp: NSObject, NSApplicationDelegate {
 
     private func createMenu() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        item.button?.image = NSImage(systemSymbolName: "waveform.path", accessibilityDescription: "Linde")
+        item.button?.image = LindeBrand.icon(size: 18)
         item.button?.toolTip = "Linde"
         let menu = NSMenu()
         for (title, action, key) in [

@@ -1,6 +1,6 @@
 # Cajón de iconos (experimental)
 
-Activa **Ajustes de Linde → Módulos → Cajón de iconos**. Aparece un icono de cuadrícula independiente en la barra superior de macOS, junto a los demás status items, no dentro del notch. Puedes reordenarlo con ⌘ + arrastrar, sujeto a las restricciones de macOS. El notch y el menú original de Linde no cambian.
+El icono está habilitado por defecto en nuevas configuraciones; puedes cambiarlo en **Ajustes de Linde → Módulos → Cajón de iconos**. Aparece un icono de cuadrícula independiente en la barra superior de macOS, junto a los demás status items, no dentro del notch. Puedes reordenarlo con ⌘ + arrastrar, sujeto a las restricciones de macOS. El notch y el menú original de Linde no cambian.
 
 ## Arquitectura
 
@@ -21,4 +21,4 @@ En macOS 14–26 el separador puede ocultar los elementos a su izquierda. La cua
 5. En 27, seleccionar una app de terceros, confirmar, comprobar si se oculta y verificar Mostrar todos, salida y cambios de procesos. Si se altera la barra del sistema, desactivar el módulo. No utilizar el backend privado en producción sin estas pruebas.
 6. Comprobar AXPress con aplicaciones diferentes, reinicio de una aplicación, notch, calendario y música.
 
-Pendiente: iconos originales, clasificación/orden drag-and-drop dentro del cajón, restauración automática selectiva segura y atajos. El módulo está desactivado por defecto.
+Pendiente: iconos originales, clasificación/orden drag-and-drop dentro del cajón, restauración automática selectiva segura y atajos. El icono del módulo está habilitado por defecto en nuevas configuraciones; la ocultación experimental sigue requiriendo confirmación explícita.

@@ -10,8 +10,13 @@ trap 'rm -rf "$staging_dir"' EXIT
 bundle="$staging_dir/Linde.app"
 module_cache="$project_dir/.build/module-cache"
 mkdir -p "$bundle/Contents/MacOS" "$bundle/Contents/Resources"
+# Include nested modules as well as the original top-level sources (macOS Bash 3 compatible).
+sources=()
+while IFS= read -r -d '' source; do
+    sources+=("$source")
+done < <(find Sources/Linde -type f -name '*.swift' -print0)
 xcrun swiftc -O -swift-version 5 -parse-as-library -target "$(uname -m)-apple-macosx14.0" \
-    -module-cache-path "$module_cache" Sources/Linde/*.swift -o "$bundle/Contents/MacOS/Linde"
+    -module-cache-path "$module_cache" "${sources[@]}" -o "$bundle/Contents/MacOS/Linde"
 cp "$project_dir/Resources/Info.plist" "$bundle/Contents/Info.plist"
 
 xcrun swift -module-cache-path "$module_cache" "$project_dir/scripts/make-icon.swift" \
