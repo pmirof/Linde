@@ -10,6 +10,10 @@ Junto al icono del cajón hay un separador `|`, que solo se ve con el cajón abi
 2. Arrastra un icono a la izquierda del separador para meterlo, o a su derecha para sacarlo.
 3. Suelta ⌘. El cajón se cierra solo y sus iconos desaparecen de la barra.
 
+La primera vez que se abre el cajón, una guía animada explica estos pasos. El atajo ⌃⌥C abre el cajón desde cualquier sitio (⌥⌘D lo usa macOS para el Dock).
+
+En macOS 27 también se puede sacar un icono desde el panel, con la ✕ que aparece al pasar el puntero o con clic derecho → «Sacar del cajón». Sirve para los que no caben en la barra por el notch. La opción «Guardar aquí los iconos de apps nuevas» mete en el cajón las apps que muestran un icono por primera vez (la lista de apps vistas está en `modules.menuDrawer.seen`).
+
 Al pulsar el icono del cajón se ven los iconos guardados; un clic abre su menú y los muestra en la barra hasta el siguiente clic fuera de ella. Un clic en el separador también cierra el cajón.
 
 ## Arquitectura
@@ -40,4 +44,4 @@ El permiso de Accesibilidad es necesario. No se solicita captura de pantalla.
 4. Probar ocultación y restauración en varias pantallas y en una sin notch.
 5. Comprobar AXPress con aplicaciones diferentes, reinicio de una aplicación, notch, calendario y música.
 
-Pendiente: iconos originales, orden manual dentro del cajón, y atajos.
+Pendiente: orden manual dentro del cajón y atajo configurable. Descartado: iconos originales en el panel (requieren grabación de pantalla) y un indicador de Concentración en el notch (con el cajón cerrado no se puede saber de forma fiable si está activa).

@@ -1,5 +1,6 @@
 import AppKit
 import ApplicationServices
+import Carbon.HIToolbox
 import SwiftUI
 
 /// Icons dragged (⌘ + drag) to the left of the divider live in the drawer. Hiding it removes them
@@ -13,6 +14,10 @@ final class MenuDrawerModule: NSObject, LindeModule, ObservableObject, NSPopover
     @Published private(set) var loading = false
     @Published private(set) var collapsed = false
     @Published private(set) var message: String?
+    @Published private(set) var showsGuide = !UserDefaults.standard.bool(forKey: "modules.menuDrawer.guideSeen")
+    @Published var autoAdd = UserDefaults.standard.bool(forKey: "modules.menuDrawer.autoAdd") {
+        didSet { UserDefaults.standard.set(autoAdd, forKey: "modules.menuDrawer.autoAdd") }
+    }
 
     private var trigger: NSStatusItem?
     private var separator: NSStatusItem?
@@ -29,6 +34,11 @@ final class MenuDrawerModule: NSObject, LindeModule, ObservableObject, NSPopover
     private var draggedBundle: String?
     private let storeKey = "modules.menuDrawer.bundles"
     @Published private var stored = Set(UserDefaults.standard.stringArray(forKey: "modules.menuDrawer.bundles") ?? [])
+    /// Apps ever seen with a menu bar icon, so that only genuinely new ones go to the drawer.
+    private let seenKey = "modules.menuDrawer.seen"
+    private lazy var seen = Set(UserDefaults.standard.stringArray(forKey: seenKey) ?? [])
+    private var hotKey: EventHotKeyRef?
+    private var hotKeyHandler: EventHandlerRef?
     private let visibility = DrawerVisibility27()
     private var knownBundles = Set<String>()
     private var appsObservation: NSKeyValueObservation?
@@ -37,6 +47,12 @@ final class MenuDrawerModule: NSObject, LindeModule, ObservableObject, NSPopover
     /// macOS 27 ignores the allow list for apps outside /Applications and would hide Linde too.
     var needsInstall: Bool {
         if #available(macOS 27, *) { return !Bundle.main.bundlePath.hasPrefix("/Applications/") }
+        return false
+    }
+
+    /// Before macOS 27 the drawer is whatever sits left of the divider, so only the bar can change it.
+    var editableInPanel: Bool {
+        if #available(macOS 27, *) { return true }
         return false
     }
 
@@ -54,7 +70,7 @@ final class MenuDrawerModule: NSObject, LindeModule, ObservableObject, NSPopover
         item.autosaveName = "Linde.MenuDrawer.Trigger"
         item.button?.target = self
         item.button?.action = #selector(togglePopover)
-        item.button?.toolTip = "Cajón de iconos de Linde"
+        item.button?.toolTip = "Cajón de iconos de Linde (⌃⌥C)"
         trigger = item
         updateIcon()
         // Created after the trigger so that, on first launch, macOS places it right beside it.
@@ -79,11 +95,16 @@ final class MenuDrawerModule: NSObject, LindeModule, ObservableObject, NSPopover
         appsObservation = NSWorkspace.shared.observe(\.runningApplications) { [weak self] _, _ in
             DispatchQueue.main.async { self?.allowNewApps() }
         }
+        registerHotKey()
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.settle() }
     }
 
     func stop() {
         appsObservation = nil
+        if let hotKey { UnregisterEventHotKey(hotKey) }
+        if let hotKeyHandler { RemoveEventHandler(hotKeyHandler) }
+        hotKey = nil
+        hotKeyHandler = nil
         restore(refresh: false)
         scanGeneration += 1
         loading = false
@@ -100,7 +121,7 @@ final class MenuDrawerModule: NSObject, LindeModule, ObservableObject, NSPopover
         message = nil
     }
 
-    @objc private func togglePopover() {
+    @objc func togglePopover() {
         guard let popover, let button = trigger?.button else { return }
         if popover.isShown { popover.performClose(nil); return }
         trusted = AXIsProcessTrusted()
@@ -134,6 +155,7 @@ final class MenuDrawerModule: NSObject, LindeModule, ObservableObject, NSPopover
                 if UserDefaults.standard.object(forKey: self.storeKey) == nil, let dividerX = self.dividerX {
                     self.save(results.filter { ($0.x ?? .infinity) < dividerX }.map(\.bundle))
                 }
+                self.noteNewApps(results)
                 self.loading = false
                 done?()
             }
@@ -165,14 +187,9 @@ final class MenuDrawerModule: NSObject, LindeModule, ObservableObject, NSPopover
         let token = operationGeneration
         popover?.performClose(nil)
         if #available(macOS 27, *) {
-            knownBundles.formUnion(runningBundles())
             separator.button?.title = ""
             separator.length = 0
-            visibility.hide(Set(drawer.map(\.bundle)), keeping: knownBundles) { [weak self] success in
-                guard let self, !success, self.operationGeneration == token else { return }
-                self.restore(refresh: false)
-                self.message = "macOS no permitió ocultar los iconos."
-            }
+            applyHiding(token: token)
         } else {
             separator.button?.title = ""
             separator.length = max(divider.frame.maxX - edge - 24, 40)
@@ -191,6 +208,36 @@ final class MenuDrawerModule: NSObject, LindeModule, ObservableObject, NSPopover
                 return
             }
         }
+    }
+
+    private func applyHiding(token: Int) {
+        knownBundles.formUnion(runningBundles())
+        visibility.hide(Set(drawer.map(\.bundle)), keeping: knownBundles) { [weak self] success in
+            guard let self, !success, self.operationGeneration == token else { return }
+            self.restore(refresh: false)
+            self.message = "macOS no permitió ocultar los iconos."
+        }
+    }
+
+    /// Takes the app out of the drawer without closing the panel.
+    func remove(_ item: DrawerItem) {
+        guard editableInPanel else { return }
+        var bundles = stored
+        bundles.remove(item.bundle)
+        save(bundles)
+        guard collapsed else { return }
+        if drawer.isEmpty {
+            restore(refresh: false)
+            hide()
+        } else {
+            operationGeneration += 1
+            applyHiding(token: operationGeneration)
+        }
+    }
+
+    func dismissGuide() {
+        showsGuide = false
+        UserDefaults.standard.set(true, forKey: "modules.menuDrawer.guideSeen")
     }
 
     func restore(refresh shouldRefresh: Bool = true) {
@@ -340,7 +387,34 @@ final class MenuDrawerModule: NSObject, LindeModule, ObservableObject, NSPopover
     private func allowNewApps() {
         guard #available(macOS 27, *), collapsed, !runningBundles().isSubset(of: knownBundles) else { return }
         restore(refresh: false)
-        scheduleSettle(after: 1)
+        // Gives a just-opened app time to add its icon, so that it can be noticed.
+        scheduleSettle(after: 2.5)
+    }
+
+    private func noteNewApps(_ results: [DrawerItem]) {
+        let bundles = Set(results.map(\.bundle))
+        let firstRun = UserDefaults.standard.object(forKey: seenKey) == nil
+        if autoAdd, !firstRun, editableInPanel {
+            let newcomers = bundles.subtracting(seen).filter { !$0.hasPrefix("com.apple.") }
+            if !newcomers.isEmpty { save(stored.union(newcomers)) }
+        }
+        guard firstRun || !bundles.isSubset(of: seen) else { return }
+        seen.formUnion(bundles)
+        UserDefaults.standard.set(seen.sorted(), forKey: seenKey)
+    }
+
+    /// ⌃⌥C opens the drawer from anywhere. A Carbon hot key needs no extra permission.
+    private func registerHotKey() {
+        var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+        InstallEventHandler(GetApplicationEventTarget(), { _, _, context in
+            guard let context else { return noErr }
+            let module = Unmanaged<MenuDrawerModule>.fromOpaque(context).takeUnretainedValue()
+            DispatchQueue.main.async { module.togglePopover() }
+            return noErr
+        }, 1, &spec, Unmanaged.passUnretained(self).toOpaque(), &hotKeyHandler)
+        RegisterEventHotKey(UInt32(kVK_ANSI_C), UInt32(controlKey | optionKey),
+                            EventHotKeyID(signature: OSType(0x4C6E6443), id: 1),
+                            GetApplicationEventTarget(), 0, &hotKey)
     }
 
     private func menuBarContains(_ point: CGPoint) -> Bool {
